@@ -70,8 +70,14 @@ COPY --chown=nestjs:nodejs packages/backend/prisma            ./packages/backend
 # and its binary doesn't exist in a production install.
 # PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 prevents playwright's postinstall from
 # downloading browsers — browsers run in the separate playwright-server container.
+# --workspace=packages/backend installs only the backend's runtime dependencies
+# (plus its plugin-sdk link), not those of the other workspaces (frontend,
+# scrapers); --include-workspace-root keeps the root runtime dependencies
+# (class-validator, class-transformer) that the backend uses.
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-RUN npm pkg delete scripts.prepare && npm ci --omit=dev && npm cache clean --force
+RUN npm pkg delete scripts.prepare && \
+    npm ci --omit=dev --workspace=packages/backend --include-workspace-root && \
+    npm cache clean --force
 
 # Regenerate Prisma client against the production node_modules.
 RUN cd packages/backend && npx prisma generate

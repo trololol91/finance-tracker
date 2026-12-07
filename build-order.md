@@ -6,8 +6,8 @@
 plugin-sdk
 ├── scraper-cibc          (built for release asset)
 ├── scraper-td-credit-card (built for release asset)
-├── scraper-stub          (used by backend at runtime for dev/testing)
-└── backend               (also depends on scraper-stub and scraper-cibc)
+├── scraper-stub          (test fixture: backend devDependency, used by scraper.worker.spec.ts)
+└── backend               (runtime: plugin-sdk only; scrapers ship as separate plugin zips)
 
 frontend                  (no workspace dependencies — uses generated API client)
 ```
