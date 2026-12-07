@@ -276,8 +276,12 @@ Some packages must be built before others. The full dependency graph and per-con
 ```
 plugin-sdk  →  scraper-cibc
             →  scraper-td-credit-card
-            →  scraper-stub  →  backend
+            →  scraper-stub  →  backend (tests only)
+            →  backend
 ```
+
+At runtime the backend needs only `plugin-sdk`; `scraper-stub` is a test fixture (devDependency), and the
+scrapers ship as separate plugin zips.
 
 Before typechecking or testing locally:
 

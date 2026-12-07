@@ -7,8 +7,10 @@
 #     packages/backend/dist/main.js        ← compiled NestJS app
 #     node_modules/                        ← hoisted workspace deps
 #
-# plugin-sdk is built in the builder stage (backend imports its types)
-# but is not copied to the production image — types are erased at runtime.
+# plugin-sdk is built in the builder stage and its dist is copied to the
+# production image: the scraper plugin loader imports
+# @finance-tracker/plugin-sdk/testing at runtime to validate plugins.
+# Scraper packages are not part of the image; they ship as separate plugin zips.
 
 # ---- Stage 1: Builder --------------------------------------------------------
 FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
@@ -64,14 +66,22 @@ COPY --chown=nestjs:nodejs packages/backend/prisma.config.ts  ./packages/backend
 COPY --chown=nestjs:nodejs packages/backend/prisma            ./packages/backend/prisma
 
 # Install production dependencies only.
-# HUSKY=0 prevents the `prepare` lifecycle script from trying to run husky,
-# which is a devDependency and is not installed in the production image.
 # Remove the `prepare` script (husky) before installing — husky is a devDependency
 # and its binary doesn't exist in a production install.
-# PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 prevents playwright's postinstall from
-# downloading browsers — browsers run in the separate playwright-server container.
+# PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 is NOT for this install (playwright is not a
+# backend dependency). It stays in the image environment on purpose: when a
+# scraper plugin is uploaded, the backend runs `npm install --omit=dev` in the
+# plugin's folder under /data/scraper-plugins, and this variable stops
+# playwright's postinstall from downloading browsers there — browsers run in the
+# separate playwright-server container. Do not remove it.
+# --workspace=packages/backend installs only the backend's runtime dependencies
+# (plus its plugin-sdk link), not those of the other workspaces (frontend,
+# scrapers); --include-workspace-root keeps the root runtime dependencies
+# (class-validator, class-transformer) that the backend uses.
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-RUN npm pkg delete scripts.prepare && npm ci --omit=dev && npm cache clean --force
+RUN npm pkg delete scripts.prepare && \
+    npm ci --omit=dev --workspace=packages/backend --include-workspace-root && \
+    npm cache clean --force
 
 # Regenerate Prisma client against the production node_modules.
 RUN cd packages/backend && npx prisma generate
